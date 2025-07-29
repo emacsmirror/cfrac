@@ -1,0 +1,420 @@
+#+options: prop:nil  num:nil  eval:no  -:nil  toc:nil  timestamp:nil
+#+title: CFrac
+#+toc: headlines t
+
+* Overview
+:PROPERTIES:
+:custom_id:          overview
+:END:
+
+This package is a simple implementation of continued fractions in Emacs Lisp.
+
+It converts between fractions, floats, and continued fractions.
+
+For example, the fraction =43/30= can be represented and converted between these forms:
+
+#+begin_src emacs-lisp :exports code :eval no
+[1 2 3 4]               ; continued fraction
+'(43 . 30)              ; fraction
+1.43333333333333333333  ; float
+#+end_src
+
+where =[1 2 3 4]= represents this continued fraction:
+
+:         1
+: 1 + ---------
+:           1
+:     2 + -----
+:             1
+:         3 + -
+:             4
+
+* Installation
+:PROPERTIES:
+:custom_id:          install
+:END:
+
+See my page [[https://flandrew.srht.site/listful/software.html][Software]] for the most up-to-date instructions on how to download and install any of my Emacs packages.
+
+Having downloaded and installed the package and its dependencies, adapt the configurations below to your =init.el= file.
+
+#+begin_src emacs-lisp :exports code :eval no
+(use-package cfrac :demand t)
+#+end_src
+
+Alternatively, if you don't have =use-package=:
+#+begin_src emacs-lisp :exports code :eval no
+(require 'cfrac)
+#+end_src
+
+* Summary of callables
+:PROPERTIES:
+:custom_id:          summary-of-callables
+:END:
+
+Here's an overview of this package's callables:
+
+#+results:
+| Function         | Summary                                                                |
+|------------------+------------------------------------------------------------------------|
+| [[#cfrac-flo->cfr][cfrac-flo->cfr]]   | Convert float FLO into continued fraction, represented as a vector.    |
+| [[#cfrac-cfr->fra][cfrac-cfr->fra]]   | Convert continued fraction CFR into a proper fraction.                 |
+| [[#cfrac-fra->flo][cfrac-fra->flo]]   | Convert fraction FRA expressed as cons cell into a float.              |
+|------------------+------------------------------------------------------------------------|
+| [[#cfrac-flo->fra][cfrac-flo->fra]]   | Convert float FLO into a fraction, expressed as cons cell.             |
+| [[#cfrac-fra->cfr][cfrac-fra->cfr]]   | Convert fraction FRA expressed as cons cell into a continued fraction. |
+| [[#cfrac-cfr->flo][cfrac-cfr->flo]]   | Convert continued fraction CFR into a float.                           |
+|------------------+------------------------------------------------------------------------|
+| [[#cfrac-canon-fra][cfrac-canon-fra]]  | Canonicalize fraction FRA, expressed as cons cell.                     |
+| [[#cfrac-gcd][cfrac-gcd]]        | Greatest common divisor of A and B.                                    |
+|------------------+------------------------------------------------------------------------|
+| [[#cfrac-see-readme][cfrac-see-readme]] | Open cfrac's README.org file.                                          |
+| [[#cfrac-see-news][cfrac-see-news]]   | See the News in cfrac's README.org file.                               |
+|------------------+------------------------------------------------------------------------|
+
+They're described in more detail below.
+
+#+results:
+
+* Functions
+
+** In one direction
+
+*** cfrac-flo->cfr =(flo &optional maxstep maxelem)=
+:PROPERTIES:
+:CUSTOM_ID:          cfrac-flo->cfr
+:END:
+
+Convert float FLO into continued fraction, represented as a vector.
+
+MAXSTEP is the maximum number of steps. If nil, default to
+=cfrac-maxstep-default=.
+
+MAXELEM is the maximum element. If nil, default to
+=cfrac-maxelem-default=.
+
+Example: 3.875 => [3 1 7]
+
+#+name: examples-cfrac-flo->cfr
+#+begin_src emacs-lisp :exports code :eval no
+(cfrac-flo->cfr -2.5135135135135135135) => [-3 2 18]
+(cfrac-flo->cfr 4.46236559139784946236) => [4 2 6 7]
+(cfrac-flo->cfr 1.43333333333333333333) => [1 2 3 4]
+(cfrac-flo->cfr 3.875)                  => [3 1 7]
+
+;;;; Higher precision
+(cfrac-flo->cfr float-pi 20) => [3 7 15 1 292 1 1 1 2 1 3 1 14 3 3 23 1 1 7 4]
+(cfrac-flo->cfr float-e  20) => [2 1 2 1 1 4 1 1 6 1 1 8 1 1 10 1 1 12 1 1]
+(cfrac-flo->cfr (sqrt 2) 20) => [1 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2]
+
+;; 1+√5                   1
+;; ---- =  1 + ------------------------
+;;  2                     1
+;;             1 + --------------------
+;;                        1
+;;                 1 + ----------------
+;;                     1 + ...
+
+(let ((float-φ (* .5 (1+ (sqrt 5)))))
+  (cfrac-flo->cfr float-φ 30))
+=> [1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1]
+#+end_src
+
+*** cfrac-cfr->fra =(cfr)=
+:PROPERTIES:
+:CUSTOM_ID:          cfrac-cfr->fra
+:END:
+
+Convert continued fraction CFR into a proper fraction.
+
+The fraction is represented as a cons cell: (num . den).
+Example: [3 1 7]  =>  (31 . 8)
+
+#+name: examples-cfrac-cfr->fra
+#+begin_src emacs-lisp :exports code :eval no
+(cfrac-cfr->fra [-3 2 18]) => '(-93 . 37)
+(cfrac-cfr->fra [4 2 6 7]) => '(415 . 93)
+(cfrac-cfr->fra [1 2 3 4]) => '(43 . 30)
+(cfrac-cfr->fra [3 1 7])   => '(31 . 8)
+
+;;;; Different fractional approximations of π
+(mapcar (lambda (cfr)
+          (cfrac-cfr->fra cfr))
+        '([3]
+          [3 7]
+          [3 7 15]  ; i.e. 3 + 1/(7 + 1/15)
+          [3 7 15 1]
+          [3 7 15 1 292]))
+=> '((3 . 1)           ; 3/1
+     (22 . 7)          ; 22/7
+     (333 . 106)       ; 333/106
+     (355 . 113)       ; 355/113
+     (103993 . 33102)) ; 103993/33102
+#+end_src
+
+*** cfrac-fra->flo =(fra)=
+:PROPERTIES:
+:CUSTOM_ID:          cfrac-fra->flo
+:END:
+
+Convert fraction FRA expressed as cons cell into a float.
+
+Example: (31 . 8)  =>  3.875
+
+#+name: examples-cfrac-fra->flo
+#+begin_src emacs-lisp :exports code :eval no
+(cfrac-fra->flo '(-93 . 37)) ~> -2.5135135135135136
+(cfrac-fra->flo '(415 . 93)) ~> 4.462365591397849
+(cfrac-fra->flo '(43 . 30))  ~> 1.4333333333333333
+(cfrac-fra->flo '(31 . 8))   => 3.875
+#+end_src
+
+** In the opposite direction
+
+*** cfrac-flo->fra =(flo &optional maxstep maxelem)=
+:PROPERTIES:
+:CUSTOM_ID:          cfrac-flo->fra
+:END:
+
+Convert float FLO into a fraction, expressed as cons cell.
+
+MAXSTEP is the maximum number of steps. If nil, default to
+=cfrac-maxstep-default=.
+
+MAXELEM is the maximum element. If nil, default to
+=cfrac-maxelem-default=.
+
+Example: 3.875  =>  (31 . 8)
+
+#+name: examples-cfrac-flo->fra
+#+begin_src emacs-lisp :exports code :eval no
+(cfrac-flo->fra -2.5135135135135135135) => '(-93 . 37)
+(cfrac-flo->fra 4.46236559139784946236) => '(415 . 93)
+(cfrac-flo->fra 1.43333333333333333333) => '(43 . 30)
+(cfrac-flo->fra 3.875)                  => '(31 . 8)
+
+;;;; Different fractional approximations of π
+(mapcar (lambda (maxsteps)
+          (cfrac-flo->fra float-pi maxsteps))
+        '(1 2 3 4 5))
+=> '((3 . 1)           ; 3/1
+     (22 . 7)          ; 22/7
+     (333 . 106)       ; 333/106
+     (355 . 113)       ; 355/113
+     (103993 . 33102)) ; 103993/33102
+#+end_src
+
+*** cfrac-fra->cfr =(fra)=
+:PROPERTIES:
+:CUSTOM_ID:          cfrac-fra->cfr
+:END:
+
+Convert fraction FRA expressed as cons cell into a continued fraction.
+
+Example: (31 . 8)  =>  [3 1 7]
+
+#+name: examples-cfrac-fra->cfr
+#+begin_src emacs-lisp :exports code :eval no
+(cfrac-fra->cfr '(-93 . 37)) => [-3 2 18]
+(cfrac-fra->cfr '(415 . 93)) => [4 2 6 7]
+(cfrac-fra->cfr '(43 . 30))  => [1 2 3 4]
+(cfrac-fra->cfr '(31 . 8))   => [3 1 7]
+
+;;;; Different continued fractional approximations of π
+(mapcar (lambda (fra)
+          (cfrac-fra->cfr fra))
+        '((3 . 1)            ; 3/1
+          (22 . 7)           ; 22/7
+          (333 . 106)        ; 333/106
+          (355 . 113)        ; 355/113
+          (103993 . 33102))) ; 103993/33102
+=> '([3]
+     [3 7]
+     [3 7 15]  ; i.e. 3 + 1/(7 + 1/15)
+     [3 7 16]
+     [3 7 15 1 292])
+#+end_src
+
+*** cfrac-cfr->flo =(cfr)=
+:PROPERTIES:
+:CUSTOM_ID:          cfrac-cfr->flo
+:END:
+
+Convert continued fraction CFR into a float.
+
+Example: [3 1 7]  =>  3.875
+
+#+name: examples-cfrac-cfr->flo
+#+begin_src emacs-lisp :exports code :eval no
+(cfrac-cfr->flo [-3 2 18]) ~> -2.5135135135135136
+(cfrac-cfr->flo [4 2 6 7]) ~> 4.462365591397849
+(cfrac-cfr->flo [1 2 3 4]) ~> 1.4333333333333333
+(cfrac-cfr->flo [3 1 7])   => 3.875
+#+end_src
+
+** Utilities
+
+*** cfrac-canon-fra =(fra)=
+:PROPERTIES:
+:CUSTOM_ID:          cfrac-canon-fra
+:END:
+
+Canonicalize fraction FRA, expressed as cons cell.
+
+Example: (36 . 8)  =>  (9 . 2)
+
+#+name: examples-cfrac-canon-fra
+#+begin_src emacs-lisp :exports code :eval no
+(cfrac-canon-fra '(36 . 8)) => '(9 . 2)
+(cfrac-canon-fra '(9 . 2))  => '(9 . 2)
+#+end_src
+
+*** cfrac-gcd =(a b)=
+:PROPERTIES:
+:CUSTOM_ID:          cfrac-gcd
+:END:
+
+Greatest common divisor of A and B.
+
+Example: 36 8  =>  4
+
+#+name: examples-cfrac-gcd
+#+begin_src emacs-lisp :exports code :eval no
+(cfrac-gcd 36 8) => 4
+(cfrac-gcd 9 2)  => 1
+#+end_src
+
+** Misc
+
+*** cfrac--irrational-failures =()=
+:PROPERTIES:
+:CUSTOM_ID:          cfrac--irrational-failures
+:END:
+
+This function does nothing.
+
+It exists only so that we can automatically add to the README some
+examples of conversion failures of irrational numbers under high
+precision due to seemingly unavoidable floating-point errors.
+
+#+name: examples-cfrac--irrational-failures
+#+begin_src emacs-lisp :exports code :eval no
+;;;; Deviations from expected: when input is an irrational number and the
+;;;; step count is high. Floating-point error. May not have a simple fix.
+;;
+;; For the exact values of those, see Wikipedia:
+;;   Mathematical constants by continued fraction representation
+
+(cfrac-flo->cfr float-e 21)
+=> [2 1 2 1 1 4 1 1 6 1 1 8 1 1 10 1 1 12 1 1 11]
+;;     Fails on the 21st position: should be ^14
+
+(cfrac-flo->cfr float-pi 21)
+=> [3 7 15 1 292 1 1 1 2 1 3 1 14 3 3 23 1 1 7 4 35]
+;;  Fails on the 14th: should be ^2 1  1 2 2 2 2  1
+
+(cfrac-flo->cfr (expt float-e float-pi) 10)
+=> [23 7 9 3 1 1 591 2 9 2]
+;; Fails: should be ^9 1 2
+
+(cfrac-flo->cfr (sqrt 42) 20)
+=> [6 2 12 2 12 2 12 2 12 2 12 2 288 1 5 1 1 3 7 2]
+;;  Fails on the 13th: should be ^12 2 12 2 12 2 12 2 12…
+
+(cfrac-flo->cfr (sqrt 2) 30)
+=> [1 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 1 1 1 3 3 1 3 1 1]
+;;     Fails on the 22nd position: should be ^2 2 2 2 2 2 2 2 2…
+
+(let ((float-φ (* .5 (1+ (sqrt 5)))))
+  (cfrac-flo->cfr float-φ 50))
+=> [ 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+     1 1 1 1 1 1 1 1 1 1 1 1 1 2 2 1 8 2 2 2 3 2 1 2 3]
+;; Fails on the 39th position:^1 1 1 1 1 1 1 1 1 1 1 1…
+#+end_src
+
+** See README
+
+*** cfrac-see-readme =(&optional heading narrow)=
+:PROPERTIES:
+:CUSTOM_ID:          cfrac-see-readme
+:END:
+
+Open cfrac's README.org file.
+
+Search for the file in cfrac.el's directory.
+
+If found, open it read-only.
+
+If optional argument HEADING is passed, try to navigate to the
+heading after opening it. HEADING should be a string.
+
+If optional argument NARROW is non-nil, narrow to that heading.
+This argument has no effect if HEADING is nil or not found.
+
+*** cfrac-see-news =()=
+:PROPERTIES:
+:CUSTOM_ID:          cfrac-see-news
+:END:
+
+See the News in cfrac's README.org file.
+
+* Limitations
+:PROPERTIES:
+:custom_id:          limitations
+:END:
+
+There's at least one limitation: after a certain (often high) number of continued fraction digits, the output /may/ deviate from the expected.
+
+This is relevant if you're converting an [[https://en.wikipedia.org/wiki/Mathematical_constants_by_continued_fraction_representation][irrational number to continued fraction]] and want high precision. For example:
+
+#+begin_src emacs-lisp :exports code :eval no
+(cfrac-flo->cfr float-e 21)
+=> [2 1 2 1 1 4 1 1 6 1 1 8 1 1 10 1 1 12 1 1 11]
+;;     Fails on the 21st position: should be ^14
+#+end_src
+
+Some extra examples where this is failing [[#cfrac--irrational-failures][have been shown above]].
+
+The problem seems to be this:
+
+#+begin_quote
+By definition, floating-point error cannot be eliminated, and, at best, can only be managed.
+#+end_quote
+
+The quote comes from Wikipedia's [[https://en.wikipedia.org/wiki/Floating-point_error_mitigation][Floating-point error mitigation]]. Alas, the page doesn't seem to offer a simple enough workaround.
+
+If you believe there's a simple fix, please open an issue to let me know.
+
+We could then produce continued fractions with arbitrary precision for irrational numbers.
+
+* Contributing
+:PROPERTIES:
+:custom_id:          contributing
+:END:
+
+See my page [[https://flandrew.srht.site/listful/software.html][Software]] for information about how to contribute to any of my Emacs packages.
+
+* News
+:PROPERTIES:
+:custom_id:          news
+:END:
+
+** 0.2.0 (unreleased — not yet tagged)
+:PROPERTIES:
+:custom_id:          news-0.2.0
+:END:
+
+*** Release
+
+* License
+:PROPERTIES:
+:custom_id:          license
+:END:
+This project follows the [[https://reuse.software/][REUSE]] [[https://reuse.software/spec][Specification]] ([[https://reuse.software/faq][FAQ]]), which in turn is built upon [[https://spdx.org][SPDX]].
+
+Therefore, license and copyright information can be found in:
+- each file's comment header, or
+- an adjacent file of the same name with the additional extension =.license=, or
+- the =.reuse/dep5= file
+
+The full text of the licenses can be found in the =LICENSES= subdirectory.

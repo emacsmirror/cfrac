@@ -124,6 +124,18 @@ See my page [[https://flandrew.srht.site/listful/software.html][Software]] for i
 :END:
 *** Release
 
+* See also
+:PROPERTIES:
+:custom_id:     see-also
+:END:
+
+** Other packages
+:PROPERTIES:
+:custom_id:     other-packages
+:END:
+
+You can integrate =slug='s examples into Helpful or Help buffers with another package of mine called [[https://flandrew.srht.site/listful/sw-emacs-democratize.html][Democratize]], which can also integrate examples from =xht=, =dash=, =s=, =f=, and native Emacs libraries.
+
 * License
 :PROPERTIES:
 :custom_id:          license
